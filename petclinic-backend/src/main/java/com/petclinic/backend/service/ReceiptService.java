@@ -7,12 +7,13 @@ import com.petclinic.backend.dto.ReceiptData;
 import com.petclinic.backend.dto.ReceiptLineItem;
 import com.petclinic.backend.model.*;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
+import com.petclinic.backend.util.VietnameseNumberUtil;
+
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import com.petclinic.backend.util.VietnameseNumberUtil;
 
 public class ReceiptService {
 
