@@ -719,6 +719,43 @@ public class AppointmentDAO {
         return list;
     }
 
+    // Tìm appointment đủ điều kiện tạo yêu cầu hoàn tiền: Status Done/Cancelled/NoShow
+    // và hoá đơn tương ứng đang PrePaid/Paid. Kèm InvoiceCode để hiển thị & sắp xếp mặc định.
+    public List<Appointment> findRefundEligibleAppointments(String keyword) throws SQLException {
+        StringBuilder sql = new StringBuilder(
+                "SELECT a.*, p.Name AS PetName, c.FullName AS CustomerName, i.InvoiceCode AS InvoiceCode "
+                        + "FROM Appointments a "
+                        + "LEFT JOIN Pets p ON a.PetID = p.PetID "
+                        + "JOIN Customers c ON a.CustomerID = c.CustomerID "
+                        + "JOIN Invoices i ON i.AppointmentID = a.AppointmentID "
+                        + "WHERE a.Status IN ('Done','Cancelled','NoShow') "
+                        + "AND i.Status IN ('PrePaid','Paid') ");
+        List<Object> params = new ArrayList<>();
+
+        if (keyword != null && !keyword.isBlank()) {
+            sql.append("AND (c.FullName LIKE ? OR p.Name LIKE ?) ");
+            String like = "%" + keyword.trim() + "%";
+            params.add(like);
+            params.add(like);
+        }
+        sql.append("ORDER BY i.InvoiceCode ASC");
+
+        List<Appointment> list = new ArrayList<>();
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Appointment a = mapRow(rs);
+                    a.setCustomerName(rs.getString("CustomerName"));
+                    a.setInvoiceCode(rs.getString("InvoiceCode"));
+                    list.add(a);
+                }
+            }
+        }
+        return list;
+    }
+
     private String placeholders(int count) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < count; i++) sb.append(i == 0 ? "?" : ", ?");
