@@ -60,7 +60,7 @@
         <div class="sidebar-logo">🐾 PetClinic</div>
         <nav>
             <a href="${pageContext.request.contextPath}/vet/examination" class="nav-item active">Hàng chờ khám</a>
-            <a href="${pageContext.request.contextPath}/vet/examination?action=history" class="nav-item">Lịch sử khám</a>
+            <a href="${pageContext.request.contextPath}/vet/examination?action=history" class="nav-item">Lịch sử</a>
         </nav>
         <div class="sidebar-user">
              ${sessionScope.staff.fullName}
@@ -152,7 +152,7 @@
                                         <span class="badge badge-teal" style="font-size:11px;">
                                             <c:out value="${svc.serviceName}"/>
                                         </span>
-                                    <c:if test="${!s.last}"><br></c:if>
+                                        <c:if test="${!s.last}"><br></c:if>
                                     </c:forEach>
                                 </td>
                                 <td>
