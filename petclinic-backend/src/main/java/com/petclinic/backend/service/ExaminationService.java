@@ -241,14 +241,23 @@ public class ExaminationService {
             }
         }
 
-        // Chỉ cần gọi 1 hàm duy nhất vì bạn đã gộp Transaction vào chung DAO
         try {
-            medicalRecordDAO.save(record, items, supplies);
+            medicalRecordDAO.save(record, items);
         } catch (SQLException e) {
-            if (e.getMessage() != null && e.getMessage().contains("Insufficient stock")) {
+            if (e.getMessage() != null && e.getMessage().contains("Insufficient stock"))
                 return SaveRecordResult.INSUFFICIENT_STOCK;
-            }
             throw e;
+        }
+
+        // Lưu vật tư tiêu hao (tách transaction riêng, sau khi MedicalRecord đã commit)
+        if (supplies != null && !supplies.isEmpty()) {
+            try {
+                supplyDAO.saveUsageItems(record.getAppointmentID(), record.getStaffID(), supplies);
+            } catch (SQLException e) {
+                if (e.getMessage() != null && e.getMessage().contains("Insufficient stock"))
+                    return SaveRecordResult.INSUFFICIENT_SUPPLY_STOCK;
+                throw e;
+            }
         }
 
         return SaveRecordResult.SUCCESS;
@@ -372,11 +381,5 @@ public class ExaminationService {
     /** Tổng tiền vật tư của 1 appointment — để cộng vào InvoiceItems. */
     public BigDecimal getSupplyTotal(int appointmentID) throws SQLException {
         return supplyDAO.sumByAppointmentId(appointmentID);
-    }
-
-    /** Lấy danh sách thuốc đã dùng của 1 appointment — để hiện trên hóa đơn. */
-    public List<PrescriptionItem> getMedicineUsage(int appointmentID) throws SQLException {
-        MedicalRecord recordID = medicalRecordDAO.findByAppointmentId(appointmentID);
-        return medicalRecordDAO.findPrescriptions(recordID.getRecordID());
     }
 }
