@@ -1,8 +1,8 @@
 package com.petclinic.backend.dao;
 
-import com.petclinic.backend.dao.MedicineDAO;
 import com.petclinic.backend.model.MedicalRecord;
 import com.petclinic.backend.model.PrescriptionItem;
+import com.petclinic.backend.model.SupplyUsageItem;
 import com.petclinic.backend.util.DBConnection;
 
 import java.sql.*;
@@ -12,6 +12,7 @@ import java.util.List;
 public class MedicalRecordDAO {
 
     private MedicineDAO medicineDAO = new MedicineDAO();
+    private SupplyDAO supplyDAO = new SupplyDAO();
 
     public MedicalRecord findByAppointmentId(int appointmentID) throws SQLException {
         String sql = """
@@ -130,9 +131,11 @@ public class MedicalRecordDAO {
         return mr;
     }
 
-    public int save(MedicalRecord record, List<PrescriptionItem> items) throws SQLException {
-        Connection conn = DBConnection.getConnection();
+    // Đã fix lỗi Transaction và dọn dẹp syntax block
+    public int save(MedicalRecord record, List<PrescriptionItem> items, List<SupplyUsageItem> supplyUsageItems) throws SQLException {
+        Connection conn = null;
         try {
+            conn = DBConnection.getConnection();
             conn.setAutoCommit(false);
 
             // 1. Insert MedicalRecord
@@ -150,15 +153,30 @@ public class MedicalRecordDAO {
                 }
             }
 
+            // 3. Insert SupplyUsageItems + deduct stock
+            if (supplyUsageItems != null) {
+                for (SupplyUsageItem item : supplyUsageItems) {
+                    item.setAppointmentID(record.getAppointmentID());
+                    supplyDAO.insertUsageItem(conn, item);
+                    int qty = item.getQuantity().intValue();
+                    supplyDAO.deductStock(conn, item.getSupplyID(), qty);
+                    supplyDAO.insertStockTransaction(conn, item, record.getStaffID());
+                }
+            }
+
             conn.commit();
             return recordID;
 
         } catch (SQLException e) {
-            conn.rollback();
+            if (conn != null) {
+                conn.rollback();
+            }
             throw e;
         } finally {
-            conn.setAutoCommit(true);
-            conn.close();
+            if (conn != null) {
+                conn.setAutoCommit(true);
+                conn.close();
+            }
         }
     }
 
@@ -275,6 +293,7 @@ public class MedicalRecordDAO {
             }
         }
     }
+
     public MedicalRecord findById(int recordID) throws SQLException {
         String sql = """
                 SELECT mr.*,
